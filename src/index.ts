@@ -508,6 +508,11 @@ class PreSignal
         results.push(pattern.test(context.element.classes || ''));
       }
 
+      if (criteria.url !== undefined) {
+        const pattern = criteria.url instanceof RegExp ? criteria.url : new RegExp(criteria.url, 'i');
+        results.push(pattern.test(context.element.url?.href || ''));
+      }
+
       if (results.length === 0)
         continue;
 

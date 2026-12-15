@@ -139,6 +139,7 @@ When a resolver matches using a `selector` criteria, the `context.element` prope
 | `selector` | `string` | Runs `element.closest(selector)` on the GTM element. Truthy = pass. When matched, `context.element` is updated to the resolved node. |
 | `text` | `string \| RegExp` | Tests against the element's text content (lowercased). Strings are compiled to case-insensitive regex. |
 | `classes` | `string \| RegExp` | Tests against the element's class attribute. Strings are compiled to case-insensitive regex. |
+| `url` | `string \| RegExp` | Tests against the element's full URL (`href`). Strings are compiled to case-insensitive regex. Never matches when the element has no URL. |
 | `match` | `'any' \| 'all'` | Defaults to `'any'`. Whether ANY or ALL provided criteria must pass. |
 
 #### Example
@@ -150,6 +151,9 @@ resolvers: {
       text: 'get started|sign up|request a demo',
       classes: 'btn|button|cta',
       match: 'any',
+    },
+    'demo_click': {
+      url: '/book-a-demo|calendly\\.com',
     }
   },
   'gtm.click': {
@@ -434,5 +438,5 @@ ps.registerEvent('scroll', function(context) {
 Static getter that returns the current library version.
 
 ```javascript
-console.log(PreSignal.version); // '0.1.0-beta.2'
+console.log(PreSignal.version); // '0.1.0-beta.3'
 ```

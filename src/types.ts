@@ -40,6 +40,7 @@ export interface ResolverCriteria {
   selector?: string;
   text?: string | RegExp;
   classes?: string | RegExp;
+  url?: string | RegExp;
   match?: 'any' | 'all';
 }
 
