@@ -139,8 +139,9 @@ When a resolver matches using a `selector` criteria, the `context.element` prope
 | `selector` | `string` | Runs `element.closest(selector)` on the GTM element. Truthy = pass. When matched, `context.element` is updated to the resolved node. |
 | `text` | `string \| RegExp` | Tests against the element's text content (lowercased). Strings are compiled to case-insensitive regex. |
 | `classes` | `string \| RegExp` | Tests against the element's class attribute. Strings are compiled to case-insensitive regex. |
-| `url` | `string \| RegExp` | Tests against the element's full URL (`href`). Strings are compiled to case-insensitive regex. Never matches when the element has no URL. |
+| `url` | `string \| RegExp` | Tests against the element's `hostname + pathname` only (e.g. `partners.example.com/logout`) — protocol, port, query string and hash are excluded. Anchor with `^host/` for host-specific rules. Strings are compiled to case-insensitive regex. Never matches when the element has no URL. |
 | `match` | `'any' \| 'all'` | Defaults to `'any'`. Whether ANY or ALL provided criteria must pass. |
+| `unless` | `object` | Optional. A nested criteria object (same properties as above, with its own `match`). If it passes, the resolver is skipped and evaluation continues with the next one. |
 
 #### Example
 
@@ -154,6 +155,13 @@ resolvers: {
     },
     'demo_click': {
       url: '/book-a-demo|calendly\\.com',
+    },
+    // Classify by hostname UNLESS the path contains a keyword or matches a pattern
+    'partner_click': {
+      url: '^partners\\.example\\.com/',
+      unless: {
+        url: '/(logout|unsubscribe)|/\\d{4}/',
+      },
     }
   },
   'gtm.click': {

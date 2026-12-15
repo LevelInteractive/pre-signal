@@ -482,6 +482,46 @@ class PreSignal
     return Object.prototype.toString.call(obj) === '[object Arguments]';
   }
 
+  #evaluateCriteria(
+    criteria: Omit<ResolverCriteria, 'unless'>,
+    context: any
+  ): { passed: boolean; node: Element | null } | null
+  {
+    const results: boolean[] = [];
+    let node: Element | null = null;
+
+    if (criteria.selector !== undefined) {
+      node = context.element.node?.closest(criteria.selector) || null;
+      results.push(!!node);
+    }
+
+    if (criteria.text !== undefined) {
+      const pattern = criteria.text instanceof RegExp ? criteria.text : new RegExp(criteria.text, 'i');
+      results.push(pattern.test(context.element.text || ''));
+    }
+
+    if (criteria.classes !== undefined) {
+      const pattern = criteria.classes instanceof RegExp ? criteria.classes : new RegExp(criteria.classes, 'i');
+      results.push(pattern.test(context.element.classes || ''));
+    }
+
+    if (criteria.url !== undefined) {
+      const pattern = criteria.url instanceof RegExp ? criteria.url : new RegExp(criteria.url, 'i');
+      // Tested against hostname + pathname only (query string, hash, protocol and port are deliberately excluded).
+      const target = context.element.url ? context.element.url.hostname + context.element.url.pathname : '';
+      results.push(pattern.test(target));
+    }
+
+    if (results.length === 0)
+      return null;
+
+    const passed = (criteria.match || 'any') === 'all'
+      ? results.every(Boolean)
+      : results.some(Boolean);
+
+    return { passed, node };
+  }
+
   #runCustomResolvers(eventName: string, context: any): string | null
   {
     const resolvers = this.#resolvers[eventName];
@@ -490,56 +530,34 @@ class PreSignal
       return null;
 
     for (const [resolvedName, criteria] of Object.entries(resolvers)) {
-      const results: boolean[] = [];
-      let resolvedNode: Element | null | undefined = null;
+      const result = this.#evaluateCriteria(criteria, context);
 
-      if (criteria.selector !== undefined) {
-        resolvedNode = context.element.node?.closest(criteria.selector);
-        results.push(!!resolvedNode);
-      }
-
-      if (criteria.text !== undefined) {
-        const pattern = criteria.text instanceof RegExp ? criteria.text : new RegExp(criteria.text, 'i');
-        results.push(pattern.test(context.element.text || ''));
-      }
-
-      if (criteria.classes !== undefined) {
-        const pattern = criteria.classes instanceof RegExp ? criteria.classes : new RegExp(criteria.classes, 'i');
-        results.push(pattern.test(context.element.classes || ''));
-      }
-
-      if (criteria.url !== undefined) {
-        const pattern = criteria.url instanceof RegExp ? criteria.url : new RegExp(criteria.url, 'i');
-        results.push(pattern.test(context.element.url?.href || ''));
-      }
-
-      if (results.length === 0)
+      if (!result?.passed)
         continue;
 
-      const match = criteria.match || 'any';
-      const passed = match === 'all'
-        ? results.every(Boolean)
-        : results.some(Boolean);
+      // Exclusion: if the `unless` criteria also passes, this resolver is skipped.
+      if (criteria.unless && this.#evaluateCriteria(criteria.unless, context)?.passed)
+        continue;
 
-      if (passed) {
-        if (resolvedNode) {
-          context.element.node = resolvedNode;
-          context.element.text = resolvedNode.textContent?.trim().toLowerCase() || null;
-          context.element.classes = resolvedNode.className || null;
+      const resolvedNode = result.node;
 
-          let url: URL | null = null;
-          if (resolvedNode.tagName === 'A' && (resolvedNode as HTMLAnchorElement).href) {
-            try {
-              url = new URL((resolvedNode as HTMLAnchorElement).href);
-            } catch {
-              url = null;
-            }
+      if (resolvedNode) {
+        context.element.node = resolvedNode;
+        context.element.text = resolvedNode.textContent?.trim().toLowerCase() || null;
+        context.element.classes = resolvedNode.className || null;
+
+        let url: URL | null = null;
+        if (resolvedNode.tagName === 'A' && (resolvedNode as HTMLAnchorElement).href) {
+          try {
+            url = new URL((resolvedNode as HTMLAnchorElement).href);
+          } catch {
+            url = null;
           }
-          context.element.url = url;
         }
-
-        return resolvedName;
+        context.element.url = url;
       }
+
+      return resolvedName;
     }
 
     return null;

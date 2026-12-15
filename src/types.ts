@@ -42,6 +42,7 @@ export interface ResolverCriteria {
   classes?: string | RegExp;
   url?: string | RegExp;
   match?: 'any' | 'all';
+  unless?: Omit<ResolverCriteria, 'unless'>;
 }
 
 export interface PreSignalConfig {
