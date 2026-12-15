@@ -14,6 +14,7 @@ class PreSignal
   static #version = __VERSION__;
 
   #cookieName!: string;
+  #cookieDomain!: string | null;
   #resolvers!: Record<string, Record<string, ResolverCriteria>>;
   #events!: Record<string, EventConfig>;
   #exclusions!: Set<string>;
@@ -30,6 +31,7 @@ class PreSignal
 
     PreSignal.#instance = this;
     this.#cookieName = config.cookieName || '_preSignal';
+    this.#cookieDomain = this.#resolveCookieDomain(config.cookieDomain);
     this.#resolvers = config.resolvers || {};
     this.#events = config.events || {};
     this.#exclusions = new Set(config.exclusions || []);
@@ -442,13 +444,25 @@ class PreSignal
   #setSession(data: SessionData): void
   {
     const value = encodeURIComponent(JSON.stringify(data));
-    document.cookie = `${this.#cookieName}=${value};path=/;SameSite=Lax`;
+    const domainAttr = this.#cookieDomain ? `;domain=${this.#cookieDomain}` : '';
+    document.cookie = `${this.#cookieName}=${value};path=/${domainAttr};SameSite=Lax`;
   }
 
   #getCookie(name: string): string | null
   {
     const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
     return match ? match[1] : null;
+  }
+
+  #resolveCookieDomain(configured?: string | false): string | null
+  {
+    if (configured === false)
+      return null;
+
+    if (typeof configured === 'string' && configured.length > 0)
+      return configured;
+
+    return this.#rootDomain(location.hostname);
   }
 
   // -- Guards & detection --
@@ -533,16 +547,25 @@ class PreSignal
 
       if (linkHostname === currentHost) return false;
 
-      const rootDomain = (host: string) => {
-        const parts = host.split('.');
-        const depth = (parts.at(-2)?.length ?? 0) <= 2 ? -3 : -2;
-        return parts.slice(depth).join('.');
-      };
-
-      return rootDomain(linkHostname) !== rootDomain(currentHost);
+      return (this.#rootDomain(linkHostname) ?? linkHostname) !== (this.#rootDomain(currentHost) ?? currentHost);
     } catch {
       return false;
     }
+  }
+
+  #rootDomain(host: string): string | null
+  {
+    if (!host || host.includes(':') || /^\d{1,3}(\.\d{1,3}){3}$/.test(host))
+      return null; // IPv6, bare IPv4 — no derivable apex domain
+
+    const parts = host.split('.');
+
+    if (parts.length < 2)
+      return null; // e.g. localhost
+
+    const depth = (parts.at(-2)?.length ?? 0) <= 2 ? -3 : -2;
+
+    return parts.slice(depth).join('.');
   }
 }
 

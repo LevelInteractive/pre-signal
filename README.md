@@ -19,7 +19,7 @@ PreSignal handles both common `dataLayer` push formats:
 
 ### Session cookie
 
-Session state is stored in a JSON cookie (default: `_preSignal`) with no `max-age` or `expires`, so it expires when the browser session ends. The cookie tracks:
+Session state is stored in a JSON cookie (default: `_preSignal`) with no `max-age` or `expires`, so it expires when the browser session ends. By default the cookie is scoped to the site's apex/root domain (e.g. `blog.example.com` → `example.com`), so the session persists as a user moves between subdomains — see [`cookieDomain`](#cookiedomain) to override or disable this. The cookie tracks:
 
 | Key | Description |
 |---|---|
@@ -73,7 +73,7 @@ new PreSignal({
       }
     }
   },
-  exclusions: ['login', 'purchase'],
+  exclusions: ['login'],
   events: {
     page_view: { score: 1 },
     cta_click: { score: 10 },
@@ -206,6 +206,20 @@ Returning a non-numeric value from a callback will log a warning and skip scorin
 ### `cookieName`
 
 Optional. Defaults to `'_preSignal'`. The name of the session cookie used to persist the score.
+
+### `cookieDomain`
+
+Optional. Controls the `Domain` attribute written to the session cookie.
+
+- **Default (unset)** — PreSignal auto-detects the apex/root domain from the current hostname (e.g. `blog.example.com` → `example.com`) and scopes the cookie to it, so the session persists across subdomains. On `localhost` or a bare IP address, where no apex domain can be derived, the cookie falls back to host-only (no `Domain` attribute) — identical to pre-existing behavior.
+- **String** — pass an explicit domain (e.g. `'example.com'`) to override auto-detection. Useful if the auto-detection heuristic misreads a multi-part TLD (e.g. `co.uk`), or to scope the cookie to a narrower subdomain tree.
+- **`false`** — disables the `Domain` attribute entirely, keeping the cookie host-only.
+
+```javascript
+new PreSignal({
+  cookieDomain: 'example.com', // or false to disable
+});
+```
 
 ## Auto-Event Resolution
 
@@ -420,5 +434,5 @@ ps.registerEvent('scroll', function(context) {
 Static getter that returns the current library version.
 
 ```javascript
-console.log(PreSignal.version); // '0.1.0-beta.1'
+console.log(PreSignal.version); // '0.1.0-beta.2'
 ```

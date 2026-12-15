@@ -45,6 +45,7 @@ export interface ResolverCriteria {
 
 export interface PreSignalConfig {
   cookieName?: string;
+  cookieDomain?: string | false;
   events?: Record<string, EventConfig>;
   exclusions?: string[];
   resolvers?: Record<string, Record<string, ResolverCriteria>>;
